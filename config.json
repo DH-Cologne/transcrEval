@@ -2,6 +2,8 @@
   "_about": "transcrEval-Projektkonfiguration. Alle projektspezifischen Einstellungen stehen hier; der Code in code/ ist generisch. Schema-Doku: README.md, Abschnitt 'Configuration'. Pfade relativ zu dieser Datei. Struktur: ein Unterordner je Zeitungsseite (page_glob), darin alle Dateien der Seite.",
 
   "project": "Arbeiter-Zeitung OCR-Evaluation",
+  "short": "AZ",
+  "switch": ["config.json", "config_nfp.json"],
   "data_dir": "data",
   "results_dir": "results",
   "viz_dir": "viz",
@@ -14,7 +16,8 @@
   "systems": [
     { "name": "alt", "label": "Altes OCR", "file": "{doc}_ocr_alt.txt",
       "source": "ABBYY Recognition Server 4.0 (2015)",
-      "strip_header": "^\\[\\s*\\d{4}-\\d{2}-\\d{2}\\s.*\\]\\s*$" },
+      "strip_header": "^\\[\\s*\\d{4}-\\d{2}-\\d{2}\\s.*\\]\\s*$",
+      "spurious_last": true },
     { "name": "neu", "label": "Neues OCR (Transkribus)", "file": "{doc}_ocr_neu.txt",
       "source": "Transkribus / READ COOP, TrHtr 2.44–2.48 (2026); genaues HTR-Modell nicht in den Dateien" },
     { "name": "neusort", "label": "Neues OCR, Zeilen nachsortiert", "file": "{doc}_ocr_neusort.txt",

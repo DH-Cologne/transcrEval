@@ -130,10 +130,11 @@ Paths are relative to the config file. Data is organized as one folder per page.
 | Key | Purpose |
 |---|---|
 | `data_dir`, `results_dir`, `viz_dir` | folders |
+| `short`, `switch` | short corpus name, and the list of configs (this one included) the viewers can switch between — renders an AZ/NFP-style toggle at the top |
 | `page_glob` | glob for the per-page folders under `data_dir` |
 | `doc_key` | regex whose group 1 is the document key, taken from the folder name |
 | `gold.file` | filename pattern of the gold file inside a page folder (`{doc}` substituted) |
-| `systems[]` | one per OCR system: `name` (→ CSV suffix), `label`, `file` pattern, optional `source` (provenance shown in viewers) and `strip_header` regex |
+| `systems[]` | one per OCR system: `name` (→ CSV suffix), `label`, `file` pattern, optional `source` (provenance shown in viewers), `strip_header` regex and `spurious_last` (review lists lines without gold counterpart at the end of the page instead of where they occur) |
 | `normalize` | `unicode` form, `collapse_whitespace`, and a `replace` table applied before alignment |
 | `word_tokenizer` | WER convention: `punct_ignore` (default, matches dinglehopper), `punct_separate`, `whitespace` |
 | `display_tokenizer` | tokenization for *highlighting* (default `punct_separate`), deliberately separate so punctuation errors stay visible although they do not count towards the WER |

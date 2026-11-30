@@ -6,6 +6,10 @@ Abweichungen werden farbig unterlegt:
   - Zeichenfehler    hellrot (innerhalb des Wortes)
   - verschobene Zeile/Block  hellgelb (Zelle), mit Ereignis-Tag + Verschiebedistanz
   - fehlende Goldzeile / OCR-Zeile ohne Goldentsprechung: eigene Markierung
+    (bei Systemen mit spurious_last gesammelt am Seitenende statt an der Fundstelle)
+
+Seiten ohne Goldstandard erscheinen ebenfalls, aber nur als ungeprüfte, nicht
+ausgerichtete Spalten ohne Fehlermarkierung.
 
 Die Spalten (ein OCR-System je Spalte) werden aus der Config abgeleitet -- der
 Viewer ist damit für beliebig viele Systeme nutzbar. Hervorhebung wird gegen den
@@ -24,7 +28,7 @@ import json
 import sys
 
 from align import align, block_runs, rescue
-from config import load_config
+from config import load_config, switch_links
 
 
 def esc(s: str) -> str:
@@ -177,6 +181,8 @@ EMPTY = {"st": "empty", "tag": "", "raw": "", "norm": ""}
 
 
 def build_doc(cfg, doc, folder, gold_path, min_block, sysnames):
+    if gold_path is None:
+        return build_doc_nogold(cfg, doc, folder, sysnames)
     graw, gnorm, _ = cfg.load_lines(gold_path)
     columns = {}  # name -> (cells, spurious)
     for system in cfg.systems:
@@ -185,6 +191,9 @@ def build_doc(cfg, doc, folder, gold_path, min_block, sysnames):
             continue
         oraw, onorm, _ = cfg.load_lines(ocr_path, system.strip_header)
         columns[system.name] = build_column(cfg, graw, gnorm, oraw, onorm, min_block)
+
+    # Systeme mit spurious_last: Zeilen ohne Goldentsprechung gesammelt ans Ende
+    last = {s.name for s in cfg.systems if s.spurious_last}
 
     def sysrow(gi):
         out = {}
@@ -196,22 +205,55 @@ def build_doc(cfg, doc, folder, gold_path, min_block, sysnames):
         return {"n": None, "g": None,
                 "sys": {n: (cell if n == name else EMPTY) for n in sysnames}}
 
+    def spur(name, anchor):
+        return (columns.get(name, ({}, {}))[1]).get(anchor, [])
+
     rows = []
     for name in sysnames:  # spurious ganz am Anfang (Anker -1)
-        for anch in (columns.get(name, ({}, {}))[1]).get(-1, []):
-            rows.append(spurious_row(name, anch))
+        if name not in last:
+            rows.extend(spurious_row(name, c) for c in spur(name, -1))
     for gi in range(len(graw)):
         rows.append({"n": gi + 1,
                      "g": {"raw": esc(graw[gi]), "norm": esc(gnorm[gi])},
                      "sys": sysrow(gi)})
         for name in sysnames:
-            for anch in (columns.get(name, ({}, {}))[1]).get(gi, []):
-                rows.append(spurious_row(name, anch))
+            if name not in last:
+                rows.extend(spurious_row(name, c) for c in spur(name, gi))
+    for name in sysnames:  # spurious_last: in OCR-Reihenfolge ans Seitenende
+        if name in last:
+            for anchor in sorted((columns.get(name, ({}, {}))[1]).keys()):
+                rows.extend(spurious_row(name, c) for c in spur(name, anchor))
 
     parts = gold_path.name.split("_gold_")
     initials = parts[1].rsplit(".txt", 1)[0] if len(parts) > 1 else ""
     return {"doc": doc, "label": cfg.labels.get(doc, doc), "gold": initials,
-            "present": list(columns.keys()), "rows": rows}
+            "hasGold": True, "present": list(columns.keys()), "rows": rows}
+
+
+def build_doc_nogold(cfg, doc, folder, sysnames):
+    """Seite ohne Goldstandard: Systeme ungeprüft nebeneinander, ohne Ausrichtung
+    und ohne Fehlermarkierung (es gibt keine Referenz, gegen die markiert würde)."""
+    texts = {}
+    for system in cfg.systems:
+        ocr_path = cfg.find_ocr(system, folder, doc)
+        if ocr_path is not None:
+            oraw, onorm, _ = cfg.load_lines(ocr_path, system.strip_header)
+            texts[system.name] = (oraw, onorm)
+    n = max((len(r) for r, _ in texts.values()), default=0)
+    rows = []
+    for i in range(n):
+        sysc = {}
+        for name in sysnames:
+            if name not in texts:
+                sysc[name] = NA
+            elif i < len(texts[name][0]):
+                sysc[name] = {"st": "plain", "tag": "", "raw": esc(texts[name][0][i]),
+                              "norm": esc(texts[name][1][i])}
+            else:
+                sysc[name] = EMPTY
+        rows.append({"n": i + 1, "g": None, "sys": sysc})
+    return {"doc": doc, "label": cfg.labels.get(doc, doc), "gold": "",
+            "hasGold": False, "present": list(texts.keys()), "rows": rows}
 
 
 def main():
@@ -229,12 +271,13 @@ def main():
 
     sysnames = [s.name for s in cfg.systems]
     syscols = [{"k": s.name, "t": s.label, "src": s.source} for s in cfg.systems]
-    docs = [build_doc(cfg, doc, folder, gold_path, min_block, sysnames)
-            for doc, folder, gold_path in cfg.gold_files()]
+    docs = [build_doc(cfg, doc, folder, cfg.gold_of(folder, doc), min_block, sysnames)
+            for doc, folder in cfg.pages()]
 
     cfg.viz_dir.mkdir(exist_ok=True)
     out = cfg.viz_dir / "review.html"
     payload = json.dumps({"project": cfg.project, "min_block": min_block,
+                          "switch": switch_links(cfg, "review.html"),
                           "systems": syscols, "docs": docs}, ensure_ascii=False)
     out.write_text(TEMPLATE.replace("/*DATA*/", payload), encoding="utf-8")
 
@@ -332,10 +375,16 @@ TEMPLATE = r"""<!doctype html>
     font-size:11px;border:1px solid var(--line);background:var(--panel);color:var(--muted);
     border-radius:16px;padding:5px 11px;cursor:pointer}
   .empty-note{padding:24px;color:var(--muted);font-size:13px}
+  button.doc.nogold{border-style:dashed}
+  .switch{display:inline-flex;border:1px solid var(--accent);border-radius:16px;overflow:hidden;margin-right:6px}
+  .switch a{font-family:var(--mono);font-size:12px;font-weight:600;padding:4px 14px;color:var(--accent);text-decoration:none}
+  .switch a.on{background:var(--accent);color:#fff}
+  .switch:empty{display:none}
 </style></head>
 <body>
 <header>
   <div class="titlerow">
+    <span class="switch" id="switch"></span>
     <h1>Fehler-Review</h1>
     <span class="sub" id="sub">Gold gegen OCR · Hervorhebung gegen normalisierten Text</span>
   </div>
@@ -379,7 +428,7 @@ function colCell(r, c){
   return `<div class="cell col-${c.k} st-${cell.st}">${tag}${bodyOf(cell)}</div>`;
 }
 function rowHasErr(r){
-  if(r.g===null) return true;
+  if(r.g===null && r.n===null) return true;
   for(const c of SYSCOLS){
     const cell = r.sys[c.k];
     if(!cell) continue;
@@ -389,11 +438,11 @@ function rowHasErr(r){
   }
   return false;
 }
-function headHtml(gold){
+function headHtml(d, gold){
   let h = `<div class="ghead guth">#</div>`;
   for(const c of COLS){
     const cls = collapsed[c.k] ? "ghead clp" : "ghead";
-    const title = (c.k==="gold" && gold) ? `${c.t} (${gold})` : c.t;
+    const title = c.k==="gold" ? (d.hasGold ? (gold ? `${c.t} (${gold})` : c.t) : "kein Goldstandard") : c.t;
     const tip = c.src ? ` title="${c.src}"` : "";
     const info = c.src ? ` <span class="prov" title="${c.src}">ⓘ</span>` : "";
     h += `<div class="${cls}" data-col="${c.k}"${tip}><span class="caret">${collapsed[c.k]?"▸":"▾"}</span> ${title}${info}</div>`;
@@ -403,9 +452,10 @@ function headHtml(gold){
 function render(){
   const d = PAYLOAD.docs[curDoc];
   grid.style.gridTemplateColumns = template();
-  let html = headHtml(d.gold), shown = 0;
+  let html = headHtml(d, d.gold), shown = 0;
+  if(!d.hasGold) html += `<div class="empty-note" style="grid-column:1/-1">Kein Goldstandard für diese Seite: Die Systeme stehen ungeprüft und ohne Zeilenausrichtung nebeneinander; Zeilennummern zählen je Spalte.</div>`;
   for(const r of d.rows){
-    if(onlyErr && !rowHasErr(r)) continue;
+    if(onlyErr && d.hasGold && !rowHasErr(r)) continue;
     shown++;
     html += `<div class="gut">${r.n??""}</div>` + COLS.map(c => colCell(r, c)).join("");
   }
@@ -417,7 +467,7 @@ function render(){
 }
 function renderDocs(){
   document.getElementById("docs").innerHTML = PAYLOAD.docs.map((d,i)=>
-    `<button class="doc ${i===curDoc?'active':''}" data-i="${i}">${d.label}</button>`).join("");
+    `<button class="doc ${i===curDoc?'active':''}${d.hasGold?'':' nogold'}" data-i="${i}" title="${d.hasGold?'mit Goldstandard':'ohne Goldstandard'}">${d.label}${d.hasGold?'':' ○'}</button>`).join("");
   document.querySelectorAll("button.doc").forEach(b=>b.onclick=()=>{
     curDoc=+b.dataset.i; renderDocs(); render();
     document.querySelector(".scroll").scrollTop=0; document.querySelector(".scroll").scrollLeft=0;
@@ -439,6 +489,9 @@ document.getElementById("btnTheme").onclick = ()=>{
 };
 document.getElementById("sub").textContent =
   PAYLOAD.project + " · Hervorhebung gegen normalisierten Text";
+const SW = PAYLOAD.switch || [];
+document.getElementById("switch").innerHTML = SW.map(s =>
+  `<a href="${s.href}" class="${s.on?'on':''}">${s.t}</a>`).join("");
 renderDocs(); render();
 </script>
 </body></html>

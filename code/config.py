@@ -13,6 +13,7 @@ Feld "_about" und die Schema-Doku im README.
 from __future__ import annotations
 
 import json
+import os
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -46,6 +47,7 @@ class SystemCfg:
     label: str = ""                 # Anzeigename im Review (Default: name)
     source: str = ""                # Provenienz (OCR-Engine/Modell/Jahr), frei
     strip_header: re.Pattern | None = None  # Zeilen, die als Header verworfen werden
+    spurious_last: bool = False     # Review: Zeilen ohne Goldentsprechung ans Seitenende
 
     def __post_init__(self):
         if not self.label:
@@ -71,6 +73,10 @@ class Config:
     # Darstellungs-Tokenisierung im Viewer. Bewusst NICHT identisch: Satzzeichen
     # sollen sichtbar markiert werden, auch wenn sie nicht in die WER eingehen.
     display_tokenizer: str = "punct_separate"
+    # Kurzname für den Korpus-Schalter in den Viewern (z. B. "AZ")
+    short: str = ""
+    # Configs, zwischen denen die Viewer umschalten (inkl. dieser), in Reihenfolge
+    switch: list[Path] = field(default_factory=list)
 
     # --- Normalisierung ------------------------------------------------
     def normalize(self, line: str) -> str:
@@ -193,6 +199,7 @@ def load_config(path: str | Path | None = None) -> Config:
             label=s.get("label", ""),
             source=s.get("source", ""),
             strip_header=re.compile(s["strip_header"]) if s.get("strip_header") else None,
+            spurious_last=bool(s.get("spurious_last", False)),
         ))
 
     return Config(
@@ -220,4 +227,18 @@ def load_config(path: str | Path | None = None) -> Config:
         labels=data.get("labels", {}),
         word_tokenizer=data.get("word_tokenizer", "punct_ignore"),
         display_tokenizer=data.get("display_tokenizer", "punct_separate"),
+        short=data.get("short", data.get("project", cfg_path.stem)),
+        switch=[root / p for p in data.get("switch", [])],
     )
+
+
+def switch_links(cfg: Config, filename: str) -> list[dict]:
+    """Einträge für den Korpus-Schalter: je Config aus cfg.switch Kurzname, relativer
+    Link auf deren Viewer `filename` und ob es der aktuelle ist. Leer, wenn <2."""
+    out = []
+    for p in cfg.switch:
+        other = load_config(p)
+        href = Path(os.path.relpath(other.viz_dir / filename, cfg.viz_dir)).as_posix()
+        out.append({"t": other.short, "href": href,
+                    "on": other.viz_dir.resolve() == cfg.viz_dir.resolve()})
+    return out if len(out) > 1 else []

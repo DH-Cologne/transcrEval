@@ -13,12 +13,14 @@ Aufruf:  python code/build_split.py [--config PFAD] [--min-block N]
 from __future__ import annotations
 
 import json
+import os
 import sys
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 from align import align, block_runs, rescue
 from build_review import esc, word_hl
-from config import load_config
+from config import load_config, switch_links
 
 NS = "{http://www.loc.gov/standards/alto/ns-v4#}"
 
@@ -57,6 +59,18 @@ def build_doc(cfg, doc, folder, gold_path, min_block):
     alto = folder / f"{doc}.xml"
     jpg = folder / f"{doc}.jpg"
     W, H, blocks, alto_lines, engine = parse_alto(alto)
+    rel_img = Path(os.path.relpath(jpg, cfg.viz_dir)).as_posix()
+
+    if gold_path is None:  # ohne Gold: nur ALTO-Text und Blöcke, keine Markierung
+        lines = [{"n": oi + 1, "b": b, "ev": 0, "st": "plain",
+                  "norm": esc(cfg.normalize(t)), "raw": esc(t)}
+                 for oi, (t, b) in enumerate(alto_lines)]
+        for blk in blocks:
+            blk["ev"] = 0
+        return {"doc": doc, "label": cfg.labels.get(doc, doc), "gold": "",
+                "hasGold": False, "hasImg": jpg.exists(),
+                "engine": engine, "img": rel_img, "W": W, "H": H,
+                "blocks": blocks, "lines": lines}
 
     graw, gnorm, _ = cfg.load_lines(gold_path)
     oraw = [t for t, _ in alto_lines]
@@ -97,11 +111,10 @@ def build_doc(cfg, doc, folder, gold_path, min_block):
         evs = [ln["ev"] for ln in lines if ln["b"] == blk["o"] and ln["ev"]]
         blk["ev"] = max(evs) if evs else 0
 
-    rel_img = f"../data/{folder.name}/{jpg.name}"
     parts = gold_path.name.split("_gold_")
     initials = parts[1].rsplit(".txt", 1)[0] if len(parts) > 1 else ""
     return {"doc": doc, "label": cfg.labels.get(doc, doc), "gold": initials,
-            "engine": engine, "img": rel_img, "W": W, "H": H,
+            "hasGold": True, "hasImg": jpg.exists(), "engine": engine, "img": rel_img, "W": W, "H": H,
             "blocks": blocks, "lines": lines}
 
 
@@ -116,12 +129,13 @@ def main():
     if "--min-block" in args:
         min_block = int(args[args.index("--min-block") + 1])
 
-    docs = [build_doc(cfg, doc, folder, gold_path, min_block)
-            for doc, folder, gold_path in cfg.gold_files()]
+    docs = [build_doc(cfg, doc, folder, cfg.gold_of(folder, doc), min_block)
+            for doc, folder in cfg.pages() if (folder / f"{doc}.xml").exists()]
 
     cfg.viz_dir.mkdir(exist_ok=True)
     out = cfg.viz_dir / "review_split.html"
-    payload = json.dumps({"project": cfg.project, "docs": docs}, ensure_ascii=False)
+    payload = json.dumps({"project": cfg.project, "switch": switch_links(cfg, "review_split.html"),
+                          "docs": docs}, ensure_ascii=False)
     out.write_text(TEMPLATE.replace("/*DATA*/", payload), encoding="utf-8")
 
     nblk = sum(len(d["blocks"]) for d in docs)
@@ -185,6 +199,11 @@ TEMPLATE = r"""<!doctype html>
   .ln .no{color:var(--muted);font-family:var(--mono);font-size:10.5px;text-align:right;
     -webkit-user-select:none;user-select:none}
   .ln.st-disloc{background:var(--c-disloc)}
+  button.doc.nogold{border-style:dashed}
+  .switch{display:inline-flex;border:1px solid var(--accent);border-radius:16px;overflow:hidden;margin-right:6px}
+  .switch a{font-family:var(--mono);font-size:12px;font-weight:600;padding:4px 14px;color:var(--accent);text-decoration:none}
+  .switch a.on{background:var(--accent);color:#fff}
+  .switch:empty{display:none}
   .ln.st-spurious{background:var(--c-spur);font-style:italic}
   .bmark{font-family:var(--sans);font-size:9px;font-weight:700;color:var(--muted);
     border:1px solid var(--line);border-radius:3px;padding:0 4px;margin-right:5px;vertical-align:1px}
@@ -207,6 +226,7 @@ TEMPLATE = r"""<!doctype html>
 <body>
 <header>
   <div class="row">
+    <span class="switch" id="switch"></span>
     <h1>Split-Review</h1><span class="sub" id="sub"></span>
     <span class="spacer"></span>
     <button class="ui" id="btnMode">Ansicht: normalisiert</button>
@@ -279,7 +299,7 @@ function selectBlock(b, fromLeft){
 function render(){ renderLeft(); renderRight(); if(sel!==null) selectBlock(sel,false); }
 function renderDocs(){
   document.getElementById("docs").innerHTML = PAYLOAD.docs.map((d,i)=>
-    `<button class="doc ${i===curDoc?'active':''}" data-i="${i}">${d.label}</button>`).join("");
+    `<button class="doc ${i===curDoc?'active':''}${d.hasGold?'':' nogold'}" data-i="${i}" title="${d.hasGold?'mit Goldstandard':'ohne Goldstandard'}">${d.label}${d.hasGold?'':' ○'}</button>`).join("");
   document.querySelectorAll("button.doc").forEach(b=>b.onclick=()=>{
     curDoc=+b.dataset.i; sel=null; renderDocs(); render();
     left.scrollTop=0; right.scrollTop=0;
@@ -290,7 +310,9 @@ function subText(){
   const d = PAYLOAD.docs[curDoc];
   const dis = d.blocks.filter(b=>b.ev).length;
   const eng = d.engine ? ` · ${d.engine}` : "";
-  return `${d.label} · Gold (${d.gold})${eng} · ${d.blocks.length} Blöcke, ${dis} verschoben`;
+  const g = d.hasGold ? `Gold (${d.gold})` : "kein Goldstandard";
+  const im = d.hasImg ? "" : " · kein Scan vorhanden";
+  return `${d.label} · ${g}${eng} · ${d.blocks.length} Blöcke` + (d.hasGold ? `, ${dis} verschoben` : "") + im;
 }
 document.getElementById("btnMode").onclick = e=>{
   mode = mode==="norm"?"raw":"norm";
@@ -308,6 +330,9 @@ document.getElementById("btnTheme").onclick = ()=>{
   root.setAttribute("data-theme", cur==="dark"?"light":"dark");
 };
 document.getElementById("sub").textContent = subText();
+const SW = PAYLOAD.switch || [];
+document.getElementById("switch").innerHTML = SW.map(s =>
+  `<a href="${s.href}" class="${s.on?'on':''}">${s.t}</a>`).join("");
 renderDocs(); render();
 </script>
 </body></html>

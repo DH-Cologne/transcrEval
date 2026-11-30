@@ -1,0 +1,52 @@
+{
+  "_about": "transcrEval-Konfiguration für die Neue Freie Presse (nfp). Getrennt von config.json, damit die AZ-Ergebnisse (DHd-2027-Poster) unverändert bleiben. Ergebnisse unter results/nfp, Viewer unter viz/nfp.",
+
+  "project": "Neue Freie Presse OCR-Evaluation",
+  "short": "NFP",
+  "switch": ["config.json", "config_nfp.json"],
+  "data_dir": "data",
+  "results_dir": "results/nfp",
+  "viz_dir": "viz/nfp",
+
+  "page_glob": "ANNO_nfp*",
+  "doc_key": "(nfp\\d{8}-\\d+)",
+
+  "gold": { "file": "{doc}_gold_*.txt" },
+
+  "systems": [
+    { "name": "alt", "label": "Altes OCR", "file": "{doc}_ocr_alt.txt",
+      "source": "ANNO-Volltext der ÖNB; Software und Jahr für die NFP noch nicht dokumentiert",
+      "strip_header": "^\\[\\s*\\d{4}-\\d{2}-\\d{2}\\s.*\\]\\s*$",
+      "spurious_last": true },
+    { "name": "neu", "label": "Neues OCR (Transkribus)", "file": "{doc}_ocr_neu.txt",
+      "source": "Transkribus / READ COOP, TrHtr 2.48.1 (2026); genaues HTR-Modell nicht in den Dateien" },
+    { "name": "neusort", "label": "Neues OCR, Zeilen nachsortiert", "file": "{doc}_ocr_neusort.txt",
+      "source": "wie neu, aber Zeilen innerhalb jedes TextBlocks nach VPOS sortiert (code/resort_alto.py)" }
+  ],
+
+  "normalize": {
+    "unicode": "NFC",
+    "collapse_whitespace": true,
+    "replace": { "ſ": "s", "ﬅ": "st", "⸗": "-", "¬": "-", "=": "-", "­": "-" }
+  },
+
+  "word_tokenizer": "punct_ignore",
+  "display_tokenizer": "punct_separate",
+
+  "align": {
+    "gap": 0.35,
+    "split_penalty": 0.10,
+    "match_cutoff": 0.60,
+    "rescue_cutoff": 0.50,
+    "min_block": 2
+  },
+
+  "labels": {
+    "nfp19201118-2": "NFP 18.11.1920 · S. 2",
+    "nfp19251201-1": "NFP 01.12.1925 · S. 1",
+    "nfp19330202-10": "NFP 02.02.1933 · S. 10",
+    "nfp19330206-6": "NFP 06.02.1933 · S. 6",
+    "nfp19331024-23": "NFP 24.10.1933 · S. 23",
+    "nfp19331029-16": "NFP 29.10.1933 · S. 16"
+  }
+}
