@@ -19,10 +19,16 @@ args <- commandArgs(FALSE)
 file_arg <- sub("^--file=", "", args[grep("^--file=", args)])
 script_dir <- if (length(file_arg)) dirname(normalizePath(file_arg)) else getwd()
 root <- dirname(script_dir)
-csv <- file.path(root, "results", "metrics.csv")
+# optionales Argument: Korpus-Unterordner, z.B. `Rscript analysis/analyze.R nfp`
+# liest dann results/nfp/metrics.csv und schreibt nach analysis/nfp/
+corpus <- commandArgs(TRUE)
+corpus <- if (length(corpus)) corpus[1] else ""
+csv <- if (nzchar(corpus)) file.path(root, "results", corpus, "metrics.csv") else
+  file.path(root, "results", "metrics.csv")
 if (!file.exists(csv)) stop("Nicht gefunden: ", csv, " — zuerst code/metrics.py laufen lassen.")
-fig_dir <- file.path(script_dir, "figures")
-dir.create(fig_dir, showWarnings = FALSE)
+out_dir <- if (nzchar(corpus)) file.path(script_dir, corpus) else script_dir
+fig_dir <- file.path(out_dir, "figures")
+dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
 
 # ---- Einlesen und nach Long umformen --------------------------------------
 d <- read.csv(csv, check.names = FALSE, stringsAsFactors = FALSE)
@@ -56,7 +62,7 @@ long$system_lab <- factor(long$system_lab, levels = unname(sys_labels))
 sys_fill <- c("altes OCR" = "#c2751a", "neues OCR" = "#1367a0",
               "neues OCR, nachsortiert" = "#1f8a5b")
 
-write.csv(long, file.path(script_dir, "metrics_long.csv"), row.names = FALSE)
+write.csv(long, file.path(out_dir, "metrics_long.csv"), row.names = FALSE)
 
 # ---- kleine Zusammenfassung in die Konsole --------------------------------
 summ <- aggregate(value ~ metric + system, long,
@@ -150,7 +156,7 @@ stats <- do.call(rbind, lapply(names(test_metrics), function(m) {
   )
 }))
 
-write.csv(stats, file.path(script_dir, "stats.csv"), row.names = FALSE)
+write.csv(stats, file.path(out_dir, "stats.csv"), row.names = FALSE)
 
 cat("\n\n=== Kennwerte für Abstract/Poster ===\n")
 for (i in seq_len(nrow(stats))) {
@@ -174,13 +180,13 @@ loc <- data.frame(
     median(wide[[paste0("lines_disloc_block_", ref_sys)]] / wide$gold_lines, na.rm = TRUE),
     median(wide[[paste0("lines_disloc_block_", new_sys)]] / wide$gold_lines, na.rm = TRUE))
 )
-write.csv(loc, file.path(script_dir, "stats_localisation.csv"), row.names = FALSE)
+write.csv(loc, file.path(out_dir, "stats_localisation.csv"), row.names = FALSE)
 cat("\nLokalisierung (deskriptiv, kein Test):\n")
 print(loc, row.names = FALSE)
 
 cat("\nFiguren geschrieben nach:", fig_dir, "\n")
-cat("Long-Tabelle:", file.path(script_dir, "metrics_long.csv"), "\n")
-cat("Kennwerte:   ", file.path(script_dir, "stats.csv"), "/ stats_localisation.csv\n")
+cat("Long-Tabelle:", file.path(out_dir, "metrics_long.csv"), "\n")
+cat("Kennwerte:   ", file.path(out_dir, "stats.csv"), "/ stats_localisation.csv\n")
 
 # ---- Figur 4: vier Boxplots nebeneinander (CER-Paar | WER-Paar) -----------
 # Layout nach Vorgabe: CER alt/neu, Abstand, WER alt/neu. Zwei Varianten, weil
