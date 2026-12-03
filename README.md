@@ -10,7 +10,7 @@ Source material are two Viennese dailies, each a corpus of its own:
 | Corpus | Newspaper | Config | Pages |
 |---|---|---|---|
 | `az`  | *Arbeiter-Zeitung* (`aze`), 1919–1934 | `config_az.json`  | 10 |
-| `nfp` | *Neue Freie Presse* (`nfp`), 1920–1933 | `config_nfp.json` | 6 evaluated, 4 more expected |
+| `nfp` | *Neue Freie Presse* (`nfp`), 1920–1933 | `config_nfp.json` | 10 (4 without new OCR yet) |
 
 The pipeline is deliberately project-independent: everything specific to a corpus
 lives in its `config_<corpus>.json`, the code in `code/` makes no assumptions about
@@ -192,8 +192,8 @@ engine and date per page.
 **AZ:** ten gold pages, all paired with both OCR systems. Results feed a poster
 submission for DHd 2027.
 
-**NFP:** six gold pages evaluated, four more expected (folders already in `data/`,
-skipped until a gold file is present). For 18 Nov 1920 there is no old OCR; the old
+**NFP:** ten gold pages. Four of them (3 Apr 1920, 20 Sep 1923, 23 Sep 1923,
+21 Oct 1927) still lack the Transkribus ALTO and are scored for the older OCR only. For 18 Nov 1920 there is no old OCR; the old
 OCR of 2 Feb 1933 is excluded (`exclude` in `config_nfp.json`) because ANNO's full
 text for that page is the OCR of the scan rotated by 180° and scores ~199 % CER.
 With four paired pages the NFP comparison is descriptive only.

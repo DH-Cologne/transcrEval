@@ -56,12 +56,12 @@ Each issue can be reached at its source:
 
 | Page | Date | Gold by | At ANNO | Metadata (EDM/RDF) |
 |---|---|---|---|---|
-| `nfp19200403-10` | 3 Apr 1920 | *expected* | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19200403&seite=10) | [rdf](http://data.onb.ac.at/ANNO/nfp19200403.rdf) |
+| `nfp19200403-10` | 3 Apr 1920 | SD | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19200403&seite=10) | [rdf](http://data.onb.ac.at/ANNO/nfp19200403.rdf) |
 | `nfp19201118-2` | 18 Nov 1920 | NR | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19201118&seite=2) | [rdf](http://data.onb.ac.at/ANNO/nfp19201118.rdf) |
-| `nfp19230920-8` | 20 Sep 1923 | *expected* | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19230920&seite=8) | [rdf](http://data.onb.ac.at/ANNO/nfp19230920.rdf) |
-| `nfp19230923-31` | 23 Sep 1923 | *expected* | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19230923&seite=31) | [rdf](http://data.onb.ac.at/ANNO/nfp19230923.rdf) |
+| `nfp19230920-8` | 20 Sep 1923 | SD | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19230920&seite=8) | [rdf](http://data.onb.ac.at/ANNO/nfp19230920.rdf) |
+| `nfp19230923-31` | 23 Sep 1923 | SD | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19230923&seite=31) | [rdf](http://data.onb.ac.at/ANNO/nfp19230923.rdf) |
 | `nfp19251201-1` | 1 Dec 1925 | JH | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19251201&seite=1) | [rdf](http://data.onb.ac.at/ANNO/nfp19251201.rdf) |
-| `nfp19271021-6` | 21 Oct 1927 | *expected* | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19271021&seite=6) | [rdf](http://data.onb.ac.at/ANNO/nfp19271021.rdf) |
+| `nfp19271021-6` | 21 Oct 1927 | SD | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19271021&seite=6) | [rdf](http://data.onb.ac.at/ANNO/nfp19271021.rdf) |
 | `nfp19330202-10` | 2 Feb 1933 | AD | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19330202&seite=10) | [rdf](http://data.onb.ac.at/ANNO/nfp19330202.rdf) |
 | `nfp19330206-6` | 6 Feb 1933 | AD | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19330206&seite=6) | [rdf](http://data.onb.ac.at/ANNO/nfp19330206.rdf) |
 | `nfp19331024-23` | 24 Oct 1933 | JH | [issue](https://anno.onb.ac.at/cgi-content/anno?aid=nfp&datum=19331024&seite=23) | [rdf](http://data.onb.ac.at/ANNO/nfp19331024.rdf) |
@@ -70,8 +70,8 @@ Each issue can be reached at its source:
 For the NFP, software and year of the older OCR are not yet documented. There is no
 older OCR for 18 Nov 1920; the older OCR of 2 Feb 1933 is the OCR of the scan rotated
 by 180° and is excluded from the evaluation (see `exclude` in `../config_nfp.json`).
-Pages marked *expected* have a folder but no files yet; they are skipped until a gold
-file is present.
+For 3 Apr 1920, 20 Sep 1923, 23 Sep 1923 and 21 Oct 1927 the Transkribus ALTO is
+still missing; until it arrives these pages are scored for the older OCR only.
 
 The ANNO link opens the whole issue at the given page. A page image can also be
 fetched directly as `https://anno.onb.ac.at/cgi-content/annoshow?call=<paper>|<date>|<page>|100|0`.
