@@ -18,8 +18,10 @@ weil das Transkriptionskonventionen sind, keine Fehler.
 Aufruf:
   python code/gold_audit.py                     # bereinigte Kandidaten in die Konsole
   python code/gold_audit.py --all               # auch die weggefalteten Treffer zeigen
-  python code/gold_audit.py --md analysis/gold_candidates.md   # Checkliste schreiben
-  python code/gold_audit.py --config other.json
+  python code/gold_audit.py --md analysis/{corpus}/gold_candidates.md   # Checkliste je Korpus
+  python code/gold_audit.py --config config_nfp.json   # nur ein Korpus (sonst alle config_*.json)
+
+{corpus} im --md-Pfad wird durch das Korpuskürzel ersetzt (short der Config, klein).
 """
 
 from __future__ import annotations
@@ -29,7 +31,7 @@ from difflib import SequenceMatcher
 from pathlib import Path
 
 from align import align, rescue
-from config import load_config
+from config import load_config, for_each_config
 
 MIN_WORD = 3          # kürzere Wörter erzeugen zu viel Rauschen
 LIGATURES = {"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl",
@@ -187,7 +189,7 @@ def main() -> None:
         del args[k:k + 2]
     if "--md" in args:
         k = args.index("--md")
-        md_path = Path(args[k + 1])
+        md_path = args[k + 1]
         del args[k:k + 2]
     show_all = "--all" in args
 
@@ -195,8 +197,10 @@ def main() -> None:
     rows = collect(cfg)
     print_report(rows, show_all)
     if md_path:
-        write_md(rows, md_path, cfg)
+        out = Path(md_path.replace("{corpus}", cfg.short.lower()))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        write_md(rows, out, cfg)
 
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

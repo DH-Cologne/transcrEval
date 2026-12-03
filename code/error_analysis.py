@@ -27,7 +27,7 @@ from collections import Counter
 from difflib import SequenceMatcher
 
 from align import align, rescue
-from config import load_config
+from config import load_config, for_each_config
 
 NS = "{http://www.loc.gov/standards/alto/ns-v4#}"
 PUNCT = set(".,;:!?()[]«»„“”\"'…")
@@ -248,4 +248,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

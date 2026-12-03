@@ -21,7 +21,7 @@ from __future__ import annotations
 import sys
 import xml.etree.ElementTree as ET
 
-from config import load_config
+from config import load_config, for_each_config
 
 NS = "{http://www.loc.gov/standards/alto/ns-v4#}"
 
@@ -70,4 +70,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

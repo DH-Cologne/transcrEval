@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from rapidfuzz.distance import Levenshtein
 
-from config import AlignCfg, load_config
+from config import AlignCfg, load_config, for_each_config
 
 
 def dist(a: str, b: str) -> float:
@@ -159,7 +159,8 @@ def report(doc: str, gold, ocr, cfg: AlignCfg) -> None:
 
 
 def main() -> None:
-    cfg = load_config(sys.argv[1] if len(sys.argv) > 1 else None)
+    args = sys.argv[1:]
+    cfg = load_config(args[args.index("--config") + 1] if "--config" in args else None)
     system = cfg.systems[0]  # Diagnose gegen das erste konfigurierte OCR-System
     for doc, folder, gold_path in cfg.gold_files():
         ocr_path = cfg.find_ocr(system, folder, doc)
@@ -172,4 +173,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

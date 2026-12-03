@@ -20,7 +20,7 @@ from pathlib import Path
 
 from align import align, block_runs, rescue
 from build_review import esc, word_hl
-from config import load_config, switch_links
+from config import load_config, switch_links, for_each_config
 
 NS = "{http://www.loc.gov/standards/alto/ns-v4#}"
 
@@ -339,4 +339,4 @@ renderDocs(); render();
 """
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

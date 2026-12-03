@@ -28,7 +28,7 @@ import json
 import sys
 
 from align import align, block_runs, rescue
-from config import load_config, switch_links
+from config import load_config, switch_links, for_each_config
 
 
 def esc(s: str) -> str:
@@ -498,4 +498,4 @@ renderDocs(); render();
 """
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

@@ -29,7 +29,7 @@ import sys
 from rapidfuzz.distance import Levenshtein
 
 from align import align, block_runs, rescue
-from config import Config, SystemCfg, load_config
+from config import Config, SystemCfg, load_config, for_each_config
 
 
 def evaluate(cfg: Config, gold_path, ocr_path, system: SystemCfg, min_block: int) -> dict:
@@ -162,4 +162,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

@@ -1,11 +1,14 @@
 #!/usr/bin/env Rscript
 # transcrEval — Auswertungsgerüst
-# Liest results/metrics.csv (Wide-Format), formt es nach Long um und erzeugt
-# vergleichende Boxplots (altes vs. neues OCR) für CER, WER, RLER und loc_events.
-# Bewusst schlank: nur ggplot2 (+ scales) nötig, Reshaping in Base-R.
+# Liest results/<korpus>/metrics.csv (Wide-Format), formt es nach Long um und
+# erzeugt vergleichende Boxplots (altes vs. neues OCR) für CER, WER, RLER und
+# loc_events. Bewusst schlank: nur ggplot2 (+ scales) nötig, Reshaping in Base-R.
 #
-# Aufruf:  Rscript analysis/analyze.R
-# Ausgabe: analysis/figures/*.png|pdf  und  analysis/metrics_long.csv
+# Aufruf:  Rscript analysis/analyze.R          # alle Korpora unter results/ + gesamt
+#          Rscript analysis/analyze.R nfp      # nur ein Korpus
+#          Rscript analysis/analyze.R gesamt   # alle Korpora zusammen (Seiten gepoolt)
+# Ausgabe: analysis/<korpus>/figures/*.png|pdf, analysis/<korpus>/metrics_long.csv,
+#          stats.csv, stats_localisation.csv
 
 suppressWarnings(suppressMessages({
   ok <- requireNamespace("ggplot2", quietly = TRUE)
@@ -19,19 +22,48 @@ args <- commandArgs(FALSE)
 file_arg <- sub("^--file=", "", args[grep("^--file=", args)])
 script_dir <- if (length(file_arg)) dirname(normalizePath(file_arg)) else getwd()
 root <- dirname(script_dir)
-# optionales Argument: Korpus-Unterordner, z.B. `Rscript analysis/analyze.R nfp`
-# liest dann results/nfp/metrics.csv und schreibt nach analysis/nfp/
+# Argument: Korpus-Unterordner unter results/, z.B. `nfp`, oder `gesamt` für alle
+# Korpora zusammen. Ohne Argument ruft sich das Skript für jedes Korpus mit
+# results/<korpus>/metrics.csv selbst auf und danach (ab zwei Korpora) für `gesamt`.
+# `gesamt` poolt nur die Seitenwerte; das ist zulässig, solange alle Configs dieselbe
+# Normalisierung und dieselben Alignment-Parameter verwenden.
 corpus <- commandArgs(TRUE)
-corpus <- if (length(corpus)) corpus[1] else ""
-csv <- if (nzchar(corpus)) file.path(root, "results", corpus, "metrics.csv") else
-  file.path(root, "results", "metrics.csv")
-if (!file.exists(csv)) stop("Nicht gefunden: ", csv, " — zuerst code/metrics.py laufen lassen.")
-out_dir <- if (nzchar(corpus)) file.path(script_dir, corpus) else script_dir
+corpora <- basename(dirname(Sys.glob(file.path(root, "results", "*", "metrics.csv"))))
+if (!length(corpora)) stop("Keine results/<korpus>/metrics.csv — zuerst code/metrics.py laufen lassen.")
+if (!length(corpus)) {
+  for (k in c(corpora, if (length(corpora) > 1) "gesamt")) {
+    cat("\n########", k, "########\n")
+    status <- system2(file.path(R.home("bin"), "Rscript"),
+                      c(shQuote(file.path(script_dir, "analyze.R")), k))
+    if (status != 0) stop("Auswertung fehlgeschlagen für Korpus ", k)
+  }
+  quit(save = "no")
+}
+corpus <- corpus[1]
+read_corpus <- function(k) {
+  csv <- file.path(root, "results", k, "metrics.csv")
+  if (!file.exists(csv)) stop("Nicht gefunden: ", csv, " — zuerst code/metrics.py laufen lassen.")
+  x <- read.csv(csv, check.names = FALSE, stringsAsFactors = FALSE)
+  x$korpus <- toupper(k)
+  x
+}
+out_dir <- file.path(script_dir, corpus)
 fig_dir <- file.path(out_dir, "figures")
 dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
 
 # ---- Einlesen und nach Long umformen --------------------------------------
-d <- read.csv(csv, check.names = FALSE, stringsAsFactors = FALSE)
+if (corpus == "gesamt") {
+  parts <- lapply(corpora, read_corpus)
+  cols <- Reduce(union, lapply(parts, names))
+  parts <- lapply(parts, function(x) { x[setdiff(cols, names(x))] <- NA; x[cols] })
+  d <- do.call(rbind, parts)
+  write.csv(d, file.path(out_dir, "metrics_wide.csv"), row.names = FALSE)
+  cat("Gesamtkorpus:", paste(sprintf("%s (%d Seiten)", toupper(corpora),
+      sapply(parts, nrow)), collapse = " + "), "\n")
+} else {
+  d <- read_corpus(corpus)
+}
+multi <- length(unique(d$korpus)) > 1   # Punktform nach Korpus nur im Gesamtkorpus
 
 # Systemnamen aus den Spaltensuffixen ableiten (z.B. cer_norm_alt -> alt)
 metric_cols <- grep("_(.+)$", names(d), value = TRUE)
@@ -44,6 +76,7 @@ metric_cols <- grep(suffix, names(d), value = TRUE)
 long <- do.call(rbind, lapply(metric_cols, function(col) {
   data.frame(
     doc    = d$doc,
+    korpus = d$korpus,
     metric = sub(suffix, "", col),
     system = sub(paste0("^.*", suffix), "\\1", col),
     value  = suppressWarnings(as.numeric(d[[col]])),
@@ -79,10 +112,18 @@ base_theme <- theme_minimal(base_size = 12) +
         strip.text = element_text(face = "bold"),
         plot.title = element_text(face = "bold"))
 
+# Einzelpunkte je Seite; im Gesamtkorpus Form nach Korpus (AZ Kreis, NFP Dreieck)
+pts <- function(width, size, alpha) {
+  if (!multi) return(geom_jitter(width = width, height = 0, size = size, alpha = alpha))
+  list(geom_jitter(aes(shape = korpus), width = width, height = 0, size = size, alpha = alpha),
+       scale_shape_manual(values = c(16, 17, 15, 3), name = NULL),
+       guides(fill = guide_legend(order = 1), shape = guide_legend(order = 2)))
+}
+
 box <- function(df, title, ylab, as_pct = FALSE, facet = TRUE) {
   p <- ggplot(df, aes(system_lab, value, fill = system_lab)) +
     geom_boxplot(width = 0.55, alpha = 0.6, outlier.shape = NA) +
-    geom_jitter(width = 0.12, height = 0, size = 1.8, alpha = 0.7) +
+    pts(0.12, 1.8, 0.7) +
     scale_fill_manual(values = sys_fill) +
     labs(title = title, x = NULL, y = ylab) + base_theme
   if (as_pct) p <- p + scale_y_continuous(labels = pct)
@@ -127,7 +168,7 @@ save_fig(box(f3b, "Blockverschiebungen je Seite (loc_events)",
 # ---- Statistische Kennwerte (posterfähig) ---------------------------------
 # Gepaarter Wilcoxon-Vorzeichen-Rang-Test: bei n=10 und schiefen Verteilungen
 # angemessener als ein t-Test. Jede Seite liefert ein Paar (alt vs. neu).
-wide <- read.csv(csv, check.names = FALSE, stringsAsFactors = FALSE)
+wide <- d
 ref_sys <- "alt"; new_sys <- "neu"     # Vergleichsrichtung: alt -> neu
 test_metrics <- c(cer_norm = "CER (normalisiert)", wer_norm = "WER (normalisiert)",
                   cer_raw  = "CER (roh)",          wer_raw  = "WER (roh)")
@@ -211,7 +252,7 @@ box_group <- function(systems, free_scales) {
   mid <- c(mean(seq_len(n)), mean(seq_len(n)) + gap)
   p <- ggplot(df, aes(x = xpos, y = value, group = key, fill = system_lab)) +
     geom_boxplot(width = 0.75, alpha = 0.65, outlier.shape = NA) +
-    geom_jitter(width = 0.14, height = 0, size = 1.7, alpha = 0.75) +
+    pts(0.14, 1.7, 0.75) +
     scale_fill_manual(values = sys_fill) +
     scale_y_continuous(labels = pct, expand = expansion(mult = c(0.02, 0.10))) +
     labs(x = NULL, y = "Fehlerrate", fill = NULL) + base_theme

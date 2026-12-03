@@ -26,7 +26,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 from align import align, block_runs, rescue
-from config import load_config
+from config import load_config, for_each_config
 
 NS = "{http://www.loc.gov/standards/alto/ns-v4#}"
 INDENT_PX = 40      # ab dieser Rechtsversetzung gilt eine Zeile als eingerückt
@@ -144,4 +144,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    for_each_config(main)

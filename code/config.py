@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Projektkonfiguration für transcrEval.
 
-Lädt eine JSON-Config (Default: config.json im Projektwurzelverzeichnis) und stellt
-alle projektspezifischen Einstellungen bereit: Pfade, OCR-Systeme, Normalisierung,
-Alignment-Schwellwerte, Labels. Der übrige Code ist dadurch generisch und für
-weitere OCR-Auswertungsprojekte nutzbar -- ein neues Projekt = neue config.json.
+Lädt eine JSON-Config (eine je Korpus: config_<korpus>.json im Projektwurzelverzeichnis)
+und stellt alle projektspezifischen Einstellungen bereit: Pfade, OCR-Systeme,
+Normalisierung, Alignment-Schwellwerte, Labels. Der übrige Code ist dadurch generisch
+und für weitere OCR-Auswertungsprojekte nutzbar -- ein neues Korpus = neue Config.
+
+Ohne --config laufen die Tools über alle config_*.json (for_each_config).
 
 JSON wurde gewählt, weil R (jsonlite) es nativ liest; Kommentare ersetzt das
 Feld "_about" und die Schema-Doku im README.
@@ -15,13 +17,35 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from uniseg.graphemecluster import grapheme_clusters
 
-DEFAULT_CONFIG = Path(__file__).resolve().parent.parent / "config.json"
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def all_configs() -> list[Path]:
+    """Alle Korpus-Configs im Projektwurzelverzeichnis (config_*.json), sortiert."""
+    return sorted(ROOT.glob("config_*.json"))
+
+
+def for_each_config(main) -> None:
+    """Ruft main() einmal je Korpus auf: mit --config nur für diese Config,
+    sonst für jede config_*.json (sys.argv wird dafür jeweils ergänzt)."""
+    if "--config" in sys.argv:
+        main()
+        return
+    base = list(sys.argv)
+    try:
+        for p in all_configs():
+            print(f"### {p.name}", file=sys.stderr)
+            sys.argv = base + ["--config", str(p)]
+            main()
+    finally:
+        sys.argv = base
 
 
 @dataclass
@@ -48,6 +72,7 @@ class SystemCfg:
     source: str = ""                # Provenienz (OCR-Engine/Modell/Jahr), frei
     strip_header: re.Pattern | None = None  # Zeilen, die als Header verworfen werden
     spurious_last: bool = False     # Review: Zeilen ohne Goldentsprechung ans Seitenende
+    exclude: dict = field(default_factory=dict)  # doc -> Begründung; Seite wird wie fehlend behandelt
 
     def __post_init__(self):
         if not self.label:
@@ -172,12 +197,17 @@ class Config:
         return next(s for s in self.systems if s.name == name)
 
     def find_ocr(self, system: SystemCfg, folder: Path, doc: str) -> Path | None:
+        if doc in system.exclude:
+            return None
         cand = sorted(folder.glob(system.file.format(doc=doc, name=system.name)))
         return cand[0] if cand else None
 
 
 def load_config(path: str | Path | None = None) -> Config:
-    cfg_path = Path(path) if path else DEFAULT_CONFIG
+    if not path:
+        names = ", ".join(p.name for p in all_configs())
+        raise SystemExit(f"Keine Config angegeben (--config PFAD); vorhanden: {names}")
+    cfg_path = Path(path)
     if not cfg_path.exists():
         raise SystemExit(f"Config nicht gefunden: {cfg_path}")
     data = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -200,6 +230,7 @@ def load_config(path: str | Path | None = None) -> Config:
             source=s.get("source", ""),
             strip_header=re.compile(s["strip_header"]) if s.get("strip_header") else None,
             spurious_last=bool(s.get("spurious_last", False)),
+            exclude=dict(s.get("exclude", {})),
         ))
 
     return Config(

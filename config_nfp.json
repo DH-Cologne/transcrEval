@@ -1,9 +1,9 @@
 {
-  "_about": "transcrEval-Konfiguration für die Neue Freie Presse (nfp). Getrennt von config.json, damit die AZ-Ergebnisse (DHd-2027-Poster) unverändert bleiben. Ergebnisse unter results/nfp, Viewer unter viz/nfp.",
+  "_about": "transcrEval-Konfiguration für die Neue Freie Presse (nfp). Gleich aufgebaut wie config_az.json. Ergebnisse unter results/nfp, Viewer unter viz/nfp.",
 
   "project": "Neue Freie Presse OCR-Evaluation",
   "short": "NFP",
-  "switch": ["config.json", "config_nfp.json"],
+  "switch": ["config_az.json", "config_nfp.json"],
   "data_dir": "data",
   "results_dir": "results/nfp",
   "viz_dir": "viz/nfp",
@@ -17,7 +17,8 @@
     { "name": "alt", "label": "Altes OCR", "file": "{doc}_ocr_alt.txt",
       "source": "ANNO-Volltext der ÖNB; Software und Jahr für die NFP noch nicht dokumentiert",
       "strip_header": "^\\[\\s*\\d{4}-\\d{2}-\\d{2}\\s.*\\]\\s*$",
-      "spurious_last": true },
+      "spurious_last": true,
+      "exclude": { "nfp19330202-10": "ANNO-Volltext ist eine OCR der um 180° gedrehten Seite (Zeichensalat), CER ~199 %; nicht auswertbar" } },
     { "name": "neu", "label": "Neues OCR (Transkribus)", "file": "{doc}_ocr_neu.txt",
       "source": "Transkribus / READ COOP, TrHtr 2.48.1 (2026); genaues HTR-Modell nicht in den Dateien" },
     { "name": "neusort", "label": "Neues OCR, Zeilen nachsortiert", "file": "{doc}_ocr_neusort.txt",
@@ -42,8 +43,12 @@
   },
 
   "labels": {
+    "nfp19200403-10": "NFP 03.04.1920 · S. 10",
     "nfp19201118-2": "NFP 18.11.1920 · S. 2",
+    "nfp19230920-8": "NFP 20.09.1923 · S. 8",
+    "nfp19230923-31": "NFP 23.09.1923 · S. 31",
     "nfp19251201-1": "NFP 01.12.1925 · S. 1",
+    "nfp19271021-6": "NFP 21.10.1927 · S. 6",
     "nfp19330202-10": "NFP 02.02.1933 · S. 10",
     "nfp19330206-6": "NFP 06.02.1933 · S. 6",
     "nfp19331024-23": "NFP 24.10.1933 · S. 23",
